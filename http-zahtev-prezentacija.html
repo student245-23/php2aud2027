@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Život HTTP zahteva</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f3ee;--surface:#ffffff;--surface-2:#efece5;--ink:#1c1b19;--muted:#5f5b54;--line:#dcd6cb;
+  --accent:#c2410c;--accent-soft:#fbe7dc;
+  --c-scheme:#7c3aed;--c-host:#2563eb;--c-port:#b45309;--c-path:#047857;--c-query:#be185d;--c-frag:#6b7280;
+  --c-method:#b91c1c;--c-header:#0e7490;--c-body:#9a3412;--c-version:#4d7c0f;
+  --d-scheme:#c4b5fd;--d-host:#93c5fd;--d-port:#fcd34d;--d-path:#6ee7b7;--d-query:#f9a8d4;--d-frag:#9ca3af;
+  --d-method:#fca5a5;--d-header:#67e8f9;--d-body:#fdba74;--d-version:#bef264;--d-comment:#8f8a80;
+  --s1:#6b7280;--s2:#15803d;--s3:#1d4ed8;--s4:#b45309;--s5:#b91c1c;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+body{overflow:hidden}
+.deck{position:relative;height:100vh;height:100dvh}
+.slide{position:absolute;inset:0;overflow-y:auto;padding:44px clamp(16px,5vw,72px) 110px;opacity:0;visibility:hidden;transition:opacity .25s ease}
+.slide.active{opacity:1;visibility:visible}
+.inner{max-width:1240px;margin:0 auto}
+.eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 10px;font-weight:600}
+h1{font-size:clamp(38px,6.4vw,78px);line-height:1.02;margin:0 0 22px;letter-spacing:-.025em}
+h2{font-size:clamp(26px,3.4vw,42px);line-height:1.1;margin:0 0 22px;letter-spacing:-.015em}
+h3{font-size:18px;margin:0 0 6px;line-height:1.3}
+h4{font-size:15px;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+p,li{font-size:17px;line-height:1.55}
+p{margin:0 0 12px}
+ul,ol{margin:0;padding-left:22px}
+li{margin-bottom:8px}
+.lead{font-size:clamp(18px,2vw,22px);color:var(--muted);max-width:62ch;line-height:1.5}
+.muted{color:var(--muted)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+@media(max-width:1000px){.grid-5{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){.grid-2,.grid-3,.grid-5{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.card.bar{border-left:6px solid var(--bar,var(--accent))}
+.card p,.card li{font-size:15.5px}
+.card p:last-child{margin-bottom:0}
+.stack>.card{margin-bottom:12px}
+.stack>.card:last-child{margin-bottom:0}
+.routes td{font-size:14.5px}
+.routes td li{font-size:14.5px;margin-bottom:4px;line-height:1.45}
+.routes td ul{padding-left:18px}
+.routes tr.form-row td{background:#f7f5f0}
+.ok{color:var(--s2);font-weight:600}.err{color:var(--s5);font-weight:600}
+code,.mono{font-family:var(--mono)}
+:not(pre)>code{background:var(--surface-2);padding:1px 6px;border-radius:5px;font-size:.88em}
+pre{font-family:var(--mono);background:#1f1d1a;color:#ede8df;border-radius:12px;padding:16px 20px;overflow-x:auto;font-size:14px;line-height:1.65;margin:0 0 16px;white-space:pre}
+pre .cm{color:var(--d-comment)}
+.callout{background:var(--accent-soft);border-left:6px solid var(--accent);border-radius:10px;padding:14px 20px;margin:20px 0 0}
+.callout p{font-size:16px}
+.callout p:last-child{margin:0}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 22px}
+.diagram svg{width:100%;height:auto;display:block}
+
+.seg-scheme{color:var(--c-scheme)}.seg-host{color:var(--c-host)}.seg-port{color:var(--c-port)}
+.seg-path{color:var(--c-path)}.seg-query{color:var(--c-query)}.seg-frag{color:var(--c-frag)}
+.seg-method{color:var(--c-method)}.seg-header{color:var(--c-header)}.seg-body{color:var(--c-body)}.seg-version{color:var(--c-version)}
+pre .seg-scheme{color:var(--d-scheme)}pre .seg-host{color:var(--d-host)}pre .seg-port{color:var(--d-port)}
+pre .seg-path{color:var(--d-path)}pre .seg-query{color:var(--d-query)}pre .seg-frag{color:var(--d-frag)}
+pre .seg-method{color:var(--d-method)}pre .seg-header{color:var(--d-header)}pre .seg-body{color:var(--d-body)}pre .seg-version{color:var(--d-version)}
+.url-big{font-family:var(--mono);font-size:clamp(15px,2.15vw,28px);font-weight:600;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;word-break:break-all;line-height:1.5;margin:0 0 22px}
+.url-big .sep{color:var(--muted);font-weight:400}
+.url-big .frag-x{text-decoration:line-through;text-decoration-thickness:2px}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+th{background:var(--surface-2);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+.yn{display:inline-block;font-weight:600;font-size:13px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.yn.y{background:#dcfce7;color:#14532d}.yn.n{background:#fee2e2;color:#7f1d1d}.yn.m{background:#fef3c7;color:#78350f}
+.sc{display:inline-block;font-family:var(--mono);font-weight:600;font-size:14px;padding:2px 9px;border-radius:6px;color:#fff;white-space:nowrap}
+.sc.s1{background:var(--s1)}.sc.s2{background:var(--s2)}.sc.s3{background:var(--s3)}.sc.s4{background:var(--s4)}.sc.s5{background:var(--s5)}
+tr.lb td{background:#fdf2f2}
+
+.steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px 22px}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+.steps li{display:grid;grid-template-columns:30px 1fr;gap:10px;font-size:15.5px;margin:0}
+.num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+
+svg text{font-family:var(--sans)}
+.bx{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.bx-acc{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.bx-opt{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2;stroke-dasharray:8 5}
+.bx-soft{fill:var(--surface-2);stroke:var(--line);stroke-width:1.5}
+.bx-zone{fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:7 6}
+.bx-bad{fill:#fdf2f2;stroke:var(--s5);stroke-width:1.8;stroke-dasharray:7 5}
+.bx-band{fill:var(--surface-2);stroke:none}
+.t{font-size:16px;fill:var(--ink)}
+.tb{font-weight:600}
+.ts{font-size:13px;fill:var(--muted)}
+.tl{font-size:26px;font-weight:700;fill:var(--ink)}
+.tacc{fill:var(--accent)}
+.tbad{fill:var(--s5)}
+.tok{fill:var(--s2)}
+.tm{font-family:var(--mono);font-size:13px;fill:var(--ink)}
+.ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+.ln-acc{stroke:var(--accent);stroke-width:2.6;fill:none}
+.ln-bad{stroke:var(--s5);stroke-width:1.6;fill:none;stroke-dasharray:6 5}
+.ln-dash{stroke:var(--muted);stroke-width:1.4;fill:none;stroke-dasharray:5 5}
+.badge circle{fill:var(--accent)}
+.badge text{fill:#fff;font-size:12.5px;font-weight:700}
+
+.progress{position:fixed;top:0;left:0;right:0;height:4px;background:transparent;z-index:10}
+.progress span{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.ctrl{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:10px clamp(16px,3vw,28px);background:linear-gradient(to top,var(--bg) 70%,rgba(245,243,238,0));z-index:10}
+.ctrl .sec{flex:1;font-family:var(--mono);font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl .hint{font-size:12.5px;color:var(--muted)}
+@media(max-width:700px){.ctrl .hint{display:none}}
+.ctrl button{font:inherit;font-size:18px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.ctrl button:hover{border-color:var(--accent);color:var(--accent)}
+.ctrl .count{font-family:var(--mono);font-size:14px;min-width:64px;text-align:center}
+
+.title-slide{display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 160px)}
+.title-slide .url-big{margin-top:28px}
+
+@media print{
+  body{overflow:visible}
+  .deck{height:auto}
+  .slide{position:relative;opacity:1;visibility:visible;overflow:visible;page-break-after:always;padding:24px}
+  .ctrl,.progress{display:none}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1c1b19"/></marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+    <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
+  </defs>
+</svg>
+
+<div class="progress"><span id="bar"></span></div>
+
+<main class="deck">
+
+<!-- 1 -->
+<section class="slide" data-title="Uvod">
+<div class="inner title-slide">
+  <p class="eyebrow">Web programiranje · Osnove HTTP-a</p>
+  <h1>Život jednog<br>HTTP zahteva</h1>
+  <p class="lead">Od trenutka kada klijent sastavi zahtev, preko DNS-a i mreže, do serverske mašine i aplikacije, pa nazad do statusnog koda koji klijent dobija.</p>
+  <div class="url-big"><span class="seg-scheme">https</span><span class="sep">://</span><span class="seg-host">www.prodavnica.rs</span><span class="sep">:</span><span class="seg-port">443</span><span class="seg-path">/api/v1/proizvodi</span><span class="sep">?</span><span class="seg-query">kategorija=3&amp;sort=cena&amp;strana=2</span><span class="sep">#</span><span class="seg-frag">rezultati</span></div>
+  <p class="muted">Isti URL prati se kroz celu prezentaciju. Boje segmenata ostaju iste na svakom slajdu, da se vidi gde koji deo adrese završava.</p>
+</div>
+</section>
+
+<!-- 2 -->
+<section class="slide" data-title="00 · Mapa">
+<div class="inner">
+  <p class="eyebrow">00 · Mapa</p>
+  <h2>Ceo put na jednoj slici</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1200 420" role="img" aria-label="Tok HTTP zahteva od klijenta do baze i nazad, sa opcionim load balanserom">
+    <rect class="bx-zone" x="735" y="25" width="455" height="385" rx="14"/>
+    <text class="ts" x="752" y="48">Serverska strana</text>
+
+    <rect class="bx" x="20" y="175" width="170" height="90" rx="10"/>
+    <text class="t tb" x="105" y="212" text-anchor="middle">HTTP klijent</text>
+    <text class="ts" x="105" y="236" text-anchor="middle">browser · curl · Postman</text>
+
+    <rect class="bx" x="255" y="25" width="200" height="80" rx="10"/>
+    <text class="t tb" x="355" y="60" text-anchor="middle">DNS</text>
+    <text class="ts" x="355" y="84" text-anchor="middle">ime → IP adresa</text>
+
+    <line class="ln" x1="140" y1="175" x2="282" y2="108" marker-end="url(#ah)"/>
+    <line class="ln" x1="318" y1="108" x2="176" y2="175" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="205" cy="143" r="12"/><text x="205" y="147.5" text-anchor="middle">1</text></g>
+    <g class="badge"><circle cx="253" cy="143" r="12"/><text x="253" y="147.5" text-anchor="middle">2</text></g>
+
+    <text class="ts tacc tb" x="585" y="164" text-anchor="middle">OPCIONO</text>
+    <rect class="bx-opt" x="500" y="175" width="170" height="90" rx="10"/>
+    <text class="t tb" x="585" y="212" text-anchor="middle">Load balancer</text>
+    <text class="ts" x="585" y="236" text-anchor="middle">samo kad ima više servera</text>
+
+    <line class="ln" x1="190" y1="205" x2="498" y2="205" marker-end="url(#ah)"/>
+    <text class="ts" x="345" y="192" text-anchor="middle">TCP + TLS, pa HTTP zahtev</text>
+    <g class="badge"><circle cx="230" cy="205" r="12"/><text x="230" y="209.5" text-anchor="middle">3</text></g>
+    <line class="ln" x1="500" y1="245" x2="192" y2="245" marker-end="url(#ah)"/>
+    <text class="ts" x="345" y="272" text-anchor="middle">HTTP odgovor sa statusnim kodom</text>
+    <g class="badge"><circle cx="460" cy="245" r="12"/><text x="460" y="249.5" text-anchor="middle">6</text></g>
+
+    <rect class="bx" x="780" y="65" width="200" height="70" rx="10"/>
+    <text class="t tb" x="880" y="94" text-anchor="middle">Server A</text>
+    <text class="ts" x="880" y="116" text-anchor="middle">web server · aplikacija</text>
+    <rect class="bx" x="780" y="185" width="200" height="70" rx="10" style="stroke:#c2410c;stroke-width:2.4"/>
+    <text class="t tb" x="880" y="214" text-anchor="middle">Server B</text>
+    <text class="ts" x="880" y="236" text-anchor="middle">web server · aplikacija</text>
+    <rect class="bx" x="780" y="305" width="200" height="70" rx="10"/>
+    <text class="t tb" x="880" y="334" text-anchor="middle">Server C</text>
+    <text class="ts" x="880" y="356" text-anchor="middle">web server · aplikacija</text>
+
+    <line class="ln" x1="670" y1="215" x2="778" y2="100" marker-end="url(#ah)"/>
+    <line class="ln-acc" x1="670" y1="220" x2="776" y2="220" marker-end="url(#aha)"/>
+    <line class="ln" x1="670" y1="225" x2="778" y2="340" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="712" cy="220" r="12"/><text x="712" y="224.5" text-anchor="middle">4</text></g>
+
+    <rect class="bx" x="1035" y="180" width="140" height="80" rx="10"/>
+    <text class="t tb" x="1105" y="214" text-anchor="middle">Baza</text>
+    <text class="ts" x="1105" y="238" text-anchor="middle">podataka</text>
+    <line class="ln" x1="982" y1="220" x2="1033" y2="220" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="1007" cy="196" r="12"/><text x="1007" y="200.5" text-anchor="middle">5</text></g>
+  </svg>
+  </div>
+  <ol class="steps">
+    <li><span class="num">1</span><span>Klijent pita DNS koja IP adresa stoji iza imena <code>www.prodavnica.rs</code>, jer se mrežna konekcija može otvoriti samo ka IP adresi.</span></li>
+    <li><span class="num">2</span><span>DNS vraća IP adresu mašine koja prima konekcije: samog servera, ili load balansera ako on postoji.</span></li>
+    <li><span class="num">3</span><span>Klijent otvara TCP konekciju, uspostavlja TLS šifrovanje i šalje HTTP zahtev.</span></li>
+    <li><span class="num">4</span><span><b>Samo ako postoji load balancer:</b> on bira jedan od ispravnih servera i prosleđuje mu zahtev. Bez njega postoji jedan server i zahtev ide direktno na njega.</span></li>
+    <li><span class="num">5</span><span>Na serveru web server predaje zahtev aplikaciji, aplikacija ga obrađuje i po potrebi čita ili piše bazu.</span></li>
+    <li><span class="num">6</span><span>Odgovor (status, zaglavlja, telo) ide istim putem nazad do klijenta.</span></li>
+  </ol>
+</div>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-title="01 · Klijent">
+<div class="inner">
+  <p class="eyebrow">01 · Klijent</p>
+  <h2>HTTP klijent sastavlja zahtev</h2>
+  <div class="grid-2">
+    <div class="stack">
+      <p>Klijent je svaki program koji otvara konekciju ka serveru i šalje poruku u HTTP formatu. Uloga zavisi od smera zahteva, a ne od vrste softvera: ko šalje zahtev je klijent, ko odgovara je server.</p>
+      <div class="card bar"><h3>Browser</h3><p>Sastavlja zahteve automatski: kucanje adrese, klik na link, slanje forme, <code>fetch()</code> iz JavaScript-a. Sam dodaje zaglavlja i kolačiće, pa veći deo zahteva korisnik i ne vidi.</p></div>
+      <div class="card bar"><h3>curl</h3><p>Klijent iz komandne linije. Opcija <code>-v</code> ispisuje sirov zahtev i sirov odgovor, pa je to najbrži način da se HTTP vidi bez apstrakcija.</p></div>
+      <div class="card bar"><h3>Postman / Insomnia</h3><p>Ručno sastavljanje zahteva (metoda, zaglavlja, telo) radi testiranja API-ja pre nego što postoji frontend.</p></div>
+      <div class="card bar"><h3>Aplikacija kao klijent</h3><p>Kada serverska aplikacija sama poziva tuđi API (plaćanje, kurs valuta), ona je klijent, a drugi sistem je server. Isti program može imati obe uloge.</p></div>
+    </div>
+    <div>
+      <h4 style="margin-top:0">Šta klijent radi pre nego što pošalje i jedan bajt</h4>
+      <ol>
+        <li><b>Parsira URL</b> i izdvaja šemu, host, port, putanju i query, jer svaki deo služi drugom koraku.</li>
+        <li><b>Bira metodu</b> (GET za čitanje, POST za slanje forme…) i dodaje zaglavlja: neka automatski (<code>Host</code>, <code>User-Agent</code>), neka iz koda (<code>Authorization</code>).</li>
+        <li><b>Razrešava domen u IP</b> preko DNS-a.</li>
+        <li><b>Otvara TCP konekciju</b> ka IP:port i za HTTPS uspostavlja TLS.</li>
+        <li><b>Šalje zahtev</b> kao tekst kroz tu konekciju i čeka odgovor.</li>
+      </ol>
+      <h4>Isti zahtev, dva klijenta</h4>
+<pre><span class="cm"># terminal: -v prikazuje sirov zahtev i odgovor</span>
+curl -v "https://www.prodavnica.rs/api/v1/proizvodi?kategorija=3&amp;sort=cena"
+
+<span class="cm">// JavaScript u browseru</span>
+const odgovor = await fetch(
+  'https://www.prodavnica.rs/api/v1/proizvodi?kategorija=3&amp;sort=cena',
+  { headers: { 'Accept': 'application/json' } }
+);
+
+odgovor.status;          <span class="cm">// 200</span>
+await odgovor.json();    <span class="cm">// podaci iz JSON tela</span></pre>
+    </div>
+  </div>
+  <div class="callout">
+    <p><b>HTTP je bez stanja (stateless).</b> Server ne pamti prethodni zahtev, svaki zahtev je nezavisan. Prijava korisnika ili korpa „pamte se" tako što klijent u svakom zahtevu ponovo šalje svoj identitet, kroz kolačić sesije ili token. Zbog toga bilo koji server iz grupe može da obradi bilo koji zahtev, što kasnije omogućava horizontalno skaliranje.</p>
+  </div>
+</div>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-title="02 · Anatomija URL-a">
+<div class="inner">
+  <p class="eyebrow">02 · Anatomija URL-a</p>
+  <h2>Svaki segment adrese ima svoju ulogu</h2>
+  <div class="url-big"><span class="seg-scheme">https</span><span class="sep">://</span><span class="seg-host">www.prodavnica.rs</span><span class="sep">:</span><span class="seg-port">443</span><span class="seg-path">/api/v1/proizvodi</span><span class="sep">?</span><span class="seg-query">kategorija=3&amp;sort=cena&amp;strana=2</span><span class="sep">#</span><span class="seg-frag frag-x">rezultati</span></div>
+  <div class="grid-3">
+    <div class="card bar" style="--bar:var(--c-scheme)"><h3 class="seg-scheme">Šema · <code>https</code></h3><p>Određuje protokol i podrazumevani port (<code>http</code> → 80, <code>https</code> → 443). <code>https</code> znači da se pre HTTP-a uspostavlja TLS šifrovanje.</p></div>
+    <div class="card bar" style="--bar:var(--c-host)"><h3 class="seg-host">Host · <code>www.prodavnica.rs</code></h3><p>Ime mašine. Razlaže se na subdomen <code>www</code>, domen drugog nivoa <code>prodavnica</code> i TLD <code>rs</code>. DNS ga razrešava s desna na levo: <code>.</code> → <code>rs</code> → <code>prodavnica</code> → <code>www</code>. Isto ime se šalje i u zaglavlju <code>Host</code>.</p></div>
+    <div class="card bar" style="--bar:var(--c-port)"><h3 class="seg-port">Port · <code>443</code></h3><p>Broj koji na ciljnoj mašini identifikuje proces kome je konekcija namenjena. Najčešće se ne piše, jer ga šema već implicira. Piše se samo kad odstupa od podrazumevanog, npr. <code>localhost:8000</code> tokom razvoja.</p></div>
+    <div class="card bar" style="--bar:var(--c-path)"><h3 class="seg-path">Putanja · <code>/api/v1/proizvodi</code></h3><p>Identifikuje resurs na serveru. Segmenti su odvojeni sa <code>/</code>. <code>v1</code> je verzija API-ja, pa stari klijenti mogu nastaviti da rade kad nastane <code>v2</code>. Na osnovu putanje i metode aplikacija bira kod koji obrađuje zahtev.</p></div>
+    <div class="card bar" style="--bar:var(--c-query)"><h3 class="seg-query">Query · <code>kategorija=3&amp;sort=cena&amp;strana=2</code></h3><p>Parametri koji filtriraju, sortiraju ili straniče resurs: parovi <code>ključ=vrednost</code> odvojeni sa <code>&amp;</code>. Specijalni znaci se kodiraju: <code>Štap za pecanje</code> → <code>%C5%A0tap%20za%20pecanje</code> (Š je dva bajta u UTF-8).</p></div>
+    <div class="card bar" style="--bar:var(--c-frag)"><h3 class="seg-frag">Fragment · <code>#rezultati</code></h3><p><b>Nikada se ne šalje serveru.</b> Koristi ga samo browser: skrol do elementa sa tim <code>id</code>-jem ili rutiranje u SPA aplikaciji. Serverska aplikacija ne može da ga pročita.</p></div>
+  </div>
+  <div class="callout"><p>Od URL-a do servera u samom zahtevu stižu putanja i query (u request liniji) i host (u zaglavlju <code>Host</code>). Šema i port su već „potrošeni" na uspostavljanje konekcije, a fragment nikad ne napušta klijenta.</p></div>
+</div>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-title="03 · HTTP zahtev">
+<div class="inner">
+  <p class="eyebrow">03 · Anatomija HTTP zahteva</p>
+  <h2>Zahtev je običan tekst u četiri dela</h2>
+  <div class="grid-2">
+    <div>
+      <h4 style="margin-top:0">GET: čitanje, bez tela</h4>
+<pre><span class="seg-method">GET</span> <span class="seg-path">/api/v1/proizvodi</span>?<span class="seg-query">kategorija=3&amp;sort=cena&amp;strana=2</span> <span class="seg-version">HTTP/1.1</span>
+<span class="seg-header">Host:</span> <span class="seg-host">www.prodavnica.rs</span>
+<span class="seg-header">Accept:</span> application/json
+<span class="seg-header">Authorization:</span> Bearer eyJhbGciOi...
+<span class="seg-header">User-Agent:</span> Mozilla/5.0 ...
+<span class="cm">← prazna linija</span>
+<span class="cm">(nema tela)</span></pre>
+      <h4>POST: slanje podataka, sa telom</h4>
+<pre><span class="seg-method">POST</span> <span class="seg-path">/api/v1/proizvodi</span> <span class="seg-version">HTTP/1.1</span>
+<span class="seg-header">Host:</span> <span class="seg-host">www.prodavnica.rs</span>
+<span class="seg-header">Accept:</span> application/json
+<span class="seg-header">Content-Type:</span> application/json
+<span class="seg-header">Content-Length:</span> 44
+<span class="seg-header">Authorization:</span> Bearer eyJhbGciOi...
+<span class="cm">← prazna linija</span>
+<span class="seg-body">{"naziv":"Štap","cena":4500,"kategorija":3}</span></pre>
+    </div>
+    <div class="stack">
+      <div class="card bar" style="--bar:var(--c-method)"><h3>1. Request linija</h3><p>Tri dela odvojena razmakom: <b class="seg-method">metoda</b> (šta se radi), <b class="seg-path">request-target</b> (putanja + query, bez šeme, hosta i fragmenta) i <b class="seg-version">verzija protokola</b>.</p></div>
+      <div class="card bar" style="--bar:var(--c-header)"><h3>2. Zaglavlja</h3><p>Metapodaci u obliku <code>Ime: vrednost</code>, po jedan u redu.</p>
+        <ul>
+          <li><code>Host</code> je obavezan, jer jedna IP adresa može da opslužuje više domena, pa server mora znati koji je tražen.</li>
+          <li><code>Accept</code> je ono što klijent želi da <i>dobije</i>. <code>Content-Type</code> opisuje ono što klijent <i>šalje</i>. Server na osnovu <code>Accept</code> može da izabere format odgovora, npr. JSON umesto HTML-a.</li>
+          <li><code>Authorization</code> nosi identitet (token), jer server zbog stateless prirode ne pamti ko je klijent.</li>
+        </ul></div>
+      <div class="card bar" style="--bar:var(--muted)"><h3>3. Prazna linija</h3><p>Separator po kome parser zna da su zaglavlja završena i da sledi telo.</p></div>
+      <div class="card bar" style="--bar:var(--c-body)"><h3>4. Telo (body)</h3><p>Podaci koji se šalju: JSON, polja forme, fajl. Kad telo postoji, potrebni su <code>Content-Type</code> (format) i <code>Content-Length</code> (dužina). <code>Content-Length</code> broji <b>bajtove</b>, ne karaktere: gornje telo ima 43 karaktera, ali 44 bajta, jer je <code>Š</code> u UTF-8 dva bajta.</p></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-title="04 · HTTP metode i telo">
+<div class="inner">
+  <p class="eyebrow">04 · HTTP metode</p>
+  <h2>Koja metoda nosi telo, po specifikaciji</h2>
+  <p class="muted">Izvor: RFC 9110 (HTTP Semantics) i RFC 5789 (PATCH).</p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Metoda</th><th>Namena</th><th>Telo zahteva</th><th>Telo odgovora</th><th>Safe</th><th>Idempotentna</th></tr></thead>
+    <tbody>
+      <tr><td><b class="seg-method">GET</b></td><td>Čitanje resursa.</td><td><span class="yn n">Ne</span><br><span class="muted">Telo nema definisano značenje. Server ili posrednik ga sme ignorisati ili odbiti zahtev. Parametri idu u query.</span></td><td><span class="yn y">Da</span></td><td><span class="yn y">Da</span></td><td><span class="yn y">Da</span></td></tr>
+      <tr><td><b class="seg-method">HEAD</b></td><td>Isto kao GET, ali vraća samo zaglavlja. Služi za proveru postojanja, veličine ili izmene resursa bez preuzimanja.</td><td><span class="yn n">Ne</span><br><span class="muted">Isto pravilo kao za GET.</span></td><td><span class="yn n">Nikad</span></td><td><span class="yn y">Da</span></td><td><span class="yn y">Da</span></td></tr>
+      <tr><td><b class="seg-method">POST</b></td><td>Kreiranje resursa ili pokretanje obrade (slanje forme, plaćanje, prijava).</td><td><span class="yn y">Da</span><br><span class="muted">Telo je suština metode: podaci koje server obrađuje.</span></td><td><span class="yn y">Da</span></td><td><span class="yn n">Ne</span></td><td><span class="yn n">Ne</span></td></tr>
+      <tr><td><b class="seg-method">PUT</b></td><td>Potpuna zamena resursa na datoj adresi (ili kreiranje na tačno toj adresi).</td><td><span class="yn y">Da</span><br><span class="muted">Cela nova reprezentacija resursa. Polje koje se izostavi smatra se uklonjenim.</span></td><td><span class="yn m">Opciono</span><br><span class="muted">200 sa telom ili 204 bez tela</span></td><td><span class="yn n">Ne</span></td><td><span class="yn y">Da</span></td></tr>
+      <tr><td><b class="seg-method">PATCH</b></td><td>Delimična izmena resursa.</td><td><span class="yn y">Da</span><br><span class="muted">Samo polja koja se menjaju, odnosno uputstvo za izmenu.</span></td><td><span class="yn m">Opciono</span></td><td><span class="yn n">Ne</span></td><td><span class="yn n">Nije garantovano</span></td></tr>
+      <tr><td><b class="seg-method">DELETE</b></td><td>Brisanje resursa.</td><td><span class="yn n">Ne</span><br><span class="muted">Telo nema definisano značenje, kao kod GET-a. Neki serveri i posrednici ga odbacuju. Šta se briše određuje URL.</span></td><td><span class="yn m">Opciono</span><br><span class="muted">najčešće 204 bez tela</span></td><td><span class="yn n">Ne</span></td><td><span class="yn y">Da</span></td></tr>
+      <tr><td><b class="seg-method">OPTIONS</b></td><td>Koje metode i mogućnosti resurs podržava. Browser ga šalje kao CORS „preflight" pre zahteva ka drugom domenu.</td><td><span class="yn m">Dozvoljeno</span><br><span class="muted">Ali bez definisane upotrebe, pa se u praksi ne šalje.</span></td><td><span class="yn m">Opciono</span><br><span class="muted">bitna su zaglavlja <code>Allow</code>, <code>Access-Control-*</code></span></td><td><span class="yn y">Da</span></td><td><span class="yn y">Da</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="grid-3" style="margin-top:20px">
+    <div class="card"><h3>Safe</h3><p>Metoda ne menja stanje na serveru. Browser, keš i crawler-i smeju slobodno da je pozivaju. Zato brisanje nikad ne sme biti GET link: crawler bi „kliknuo" i obrisao podatke.</p></div>
+    <div class="card"><h3>Idempotentna</h3><p>N istih zahteva ima isti efekat kao jedan. Ako pukne mreža pre nego što stigne odgovor, klijent sme da ponovi PUT ili DELETE. Ponovljen POST pravi duplikat, npr. dve porudžbine.</p></div>
+    <div class="card"><h3>HTML forme</h3><p>HTML forma ume da pošalje samo GET i POST. Za PUT, PATCH i DELETE iz forme web frameworci koriste POST sa skrivenim poljem (najčešće <code>_method</code>), pa aplikacija zahtev tretira kao traženu metodu. JavaScript (<code>fetch</code>) nema to ograničenje.</p></div>
+  </div>
+</div>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-title="05 · DNS rezolucija">
+<div class="inner">
+  <p class="eyebrow">05 · DNS</p>
+  <h2>Kako ime postaje IP adresa</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1200 360" role="img" aria-label="DNS rezolucija kroz keševe, rekurzivni resolver, root, TLD i autoritativni server">
+    <rect class="bx-soft" x="20" y="90" width="280" height="190" rx="12"/>
+    <text class="t tb" x="40" y="118">Klijentska mašina</text>
+    <rect class="bx" x="40" y="135" width="240" height="55" rx="8"/>
+    <text class="t" x="82" y="168">Keš browsera / aplikacije</text>
+    <g class="badge"><circle cx="62" cy="162" r="12"/><text x="62" y="166.5" text-anchor="middle">1</text></g>
+    <rect class="bx" x="40" y="205" width="240" height="55" rx="8"/>
+    <text class="t" x="82" y="238">OS keš + hosts fajl</text>
+    <g class="badge"><circle cx="62" cy="232" r="12"/><text x="62" y="236.5" text-anchor="middle">2</text></g>
+
+    <rect class="bx-acc" x="420" y="140" width="230" height="90" rx="10"/>
+    <text class="t tb" x="535" y="178" text-anchor="middle">Rekurzivni resolver</text>
+    <text class="ts" x="535" y="202" text-anchor="middle">provajder · 8.8.8.8 · 1.1.1.1</text>
+
+    <line class="ln" x1="300" y1="170" x2="418" y2="170" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="355" cy="170" r="12"/><text x="355" y="174.5" text-anchor="middle">3</text></g>
+    <line class="ln" x1="420" y1="205" x2="302" y2="205" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="365" cy="205" r="12"/><text x="365" y="209.5" text-anchor="middle">7</text></g>
+
+    <rect class="bx" x="820" y="10" width="360" height="80" rx="10"/>
+    <text class="t tb" x="840" y="42">Root server ( . )</text>
+    <text class="ts" x="840" y="66">„za .rs pitaj TLD server .rs"</text>
+    <rect class="bx" x="820" y="140" width="360" height="80" rx="10"/>
+    <text class="t tb" x="840" y="172">TLD server za .rs</text>
+    <text class="ts" x="840" y="196">„za prodavnica.rs pitaj ns1.prodavnica.rs"</text>
+    <rect class="bx" x="820" y="270" width="360" height="80" rx="10"/>
+    <text class="t tb" x="840" y="302">Autoritativni NS za prodavnica.rs</text>
+    <text class="tm" x="840" y="326">A zapis: 203.0.113.10 · TTL 300</text>
+
+    <line class="ln" x1="650" y1="160" x2="818" y2="52" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="734" cy="106" r="12"/><text x="734" y="110.5" text-anchor="middle">4</text></g>
+    <line class="ln" x1="650" y1="183" x2="818" y2="180" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="734" cy="181" r="12"/><text x="734" y="185.5" text-anchor="middle">5</text></g>
+    <line class="ln" x1="650" y1="208" x2="818" y2="310" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <g class="badge"><circle cx="734" cy="259" r="12"/><text x="734" y="263.5" text-anchor="middle">6</text></g>
+  </svg>
+  </div>
+  <div class="grid-2">
+    <ol class="steps" style="grid-template-columns:1fr">
+      <li><span class="num">1</span><span><b>Keš browsera.</b> Ako je adresa nedavno razrešena i TTL nije istekao, rezolucija se tu završava, bez ijednog mrežnog paketa.</span></li>
+      <li><span class="num">2</span><span><b>OS keš i <code>hosts</code> fajl.</b> <code>hosts</code> ima prednost nad DNS-om. Zato lokalni razvoj radi sa unosom <code>127.0.0.1 prodavnica.test</code>.</span></li>
+      <li><span class="num">3</span><span><b>Rekurzivni resolver</b> preuzima posao: on obilazi hijerarhiju umesto klijenta i kešira rezultat za sve svoje korisnike.</span></li>
+      <li><span class="num">4</span><span><b>Root</b> ne zna IP adresu, ali zna ko je nadležan za <code>.rs</code>.</span></li>
+    </ol>
+    <ol class="steps" style="grid-template-columns:1fr" start="5">
+      <li><span class="num">5</span><span><b>TLD server <code>.rs</code></b> zna koji name serveri su nadležni za <code>prodavnica.rs</code>. Njih vlasnik domena podešava kod registra.</span></li>
+      <li><span class="num">6</span><span><b>Autoritativni server</b> čuva prave zapise i vraća konačan odgovor: <b>A</b> zapis (IPv4), <b>AAAA</b> (IPv6) ili <b>CNAME</b> (alias na drugo ime).</span></li>
+      <li><span class="num">7</span><span><b>IP i TTL stižu klijentu.</b> TTL (u sekundama) određuje koliko dugo svi usput smeju da keširaju odgovor. Zato promena IP adrese „ne radi odmah" za sve korisnike.</span></li>
+    </ol>
+  </div>
+  <div class="callout"><p>Vraćena adresa pripada mašini koja prima konekcije: <b>samom serveru</b>, ili <b>load balanseru</b> ako ga ima. Klijent ne zna, i ne treba da zna, šta stoji iza te adrese. Proba u terminalu: <code>nslookup www.prodavnica.rs</code> ili <code>dig www.prodavnica.rs</code>.</p></div>
+</div>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-title="06 · Konekcija">
+<div class="inner">
+  <p class="eyebrow">06 · Konekcija</p>
+  <h2>TCP, pa TLS, pa tek onda HTTP</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="Sekvenca TCP, TLS i HTTP poruka između klijenta i servera">
+    <rect class="bx-band" x="20" y="68" width="960" height="110" rx="8"/>
+    <rect class="bx-band" x="20" y="193" width="960" height="145" rx="8"/>
+    <rect class="bx-band" x="20" y="353" width="960" height="100" rx="8"/>
+    <text class="t tb tacc" x="40" y="128">TCP</text>
+    <text class="t tb tacc" x="40" y="270">TLS</text>
+    <text class="t tb tacc" x="40" y="408">HTTP</text>
+
+    <rect class="bx" x="190" y="10" width="140" height="44" rx="8"/>
+    <text class="t tb" x="260" y="38" text-anchor="middle">Klijent</text>
+    <rect class="bx" x="670" y="10" width="180" height="44" rx="8"/>
+    <text class="t tb" x="760" y="38" text-anchor="middle">Server (ili LB)</text>
+    <line class="ln-dash" x1="260" y1="54" x2="260" y2="460"/>
+    <line class="ln-dash" x1="760" y1="54" x2="760" y2="460"/>
+
+    <line class="ln" x1="260" y1="95" x2="758" y2="95" marker-end="url(#ah)"/><text class="t" x="510" y="87" text-anchor="middle">SYN · „hoću konekciju na 203.0.113.10:443"</text>
+    <line class="ln" x1="760" y1="130" x2="262" y2="130" marker-end="url(#ah)"/><text class="t" x="510" y="122" text-anchor="middle">SYN-ACK · „prihvatam"</text>
+    <line class="ln" x1="260" y1="165" x2="758" y2="165" marker-end="url(#ah)"/><text class="t" x="510" y="157" text-anchor="middle">ACK · konekcija otvorena</text>
+
+    <line class="ln" x1="260" y1="220" x2="758" y2="220" marker-end="url(#ah)"/><text class="t" x="510" y="212" text-anchor="middle">ClientHello · SNI: www.prodavnica.rs</text>
+    <line class="ln" x1="760" y1="255" x2="262" y2="255" marker-end="url(#ah)"/><text class="t" x="510" y="247" text-anchor="middle">ServerHello + sertifikat za www.prodavnica.rs</text>
+    <line class="ln" x1="260" y1="290" x2="758" y2="290" marker-end="url(#ah)"/><text class="t" x="510" y="282" text-anchor="middle">razmena ključeva · Finished</text>
+    <line class="ln" x1="760" y1="325" x2="262" y2="325" marker-end="url(#ah)"/><text class="t" x="510" y="317" text-anchor="middle">Finished · kanal je šifrovan</text>
+
+    <line class="ln-acc" x1="260" y1="385" x2="756" y2="385" marker-end="url(#aha)"/><text class="tm" x="510" y="377" text-anchor="middle">GET /api/v1/proizvodi?kategorija=3… (šifrovano)</text>
+    <line class="ln-acc" x1="760" y1="435" x2="264" y2="435" marker-end="url(#aha)"/><text class="tm" x="510" y="427" text-anchor="middle">HTTP/1.1 200 OK … (šifrovano)</text>
+  </svg>
+  </div>
+  <div class="grid-3">
+    <div class="card bar"><h3>TCP three-way handshake</h3><p>Pouzdan kanal između dve tačke, uvek ka paru <b>IP + port</b>. Ime domena ovde više ne postoji. TCP garantuje da bajtovi stignu, i to redom, pa HTTP o tome ne mora da brine.</p></div>
+    <div class="card bar"><h3>TLS handshake</h3><p>Klijent kroz <b>SNI</b> kaže koje ime traži, server vraća sertifikat. Klijent proverava da sertifikat važi za <code>www.prodavnica.rs</code>, da nije istekao i da ga potpisuje poverljivo telo. Tek onda se dogovaraju ključevi.</p></div>
+    <div class="card bar"><h3>HTTP preko šifrovanog kanala</h3><p>Zahtev i odgovor su isti tekst kao na prethodnim slajdovima, samo šifrovan. Konekcija ostaje otvorena (<code>keep-alive</code>) za naredne zahteve, pa se handshake ne ponavlja za svaku sliku i skriptu.</p></div>
+  </div>
+</div>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-title="07 · Skaliranje">
+<div class="inner">
+  <p class="eyebrow">07 · Skaliranje</p>
+  <h2>Kad jedan server više nije dovoljan</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1200 380" role="img" aria-label="Vertikalno skaliranje: jači server; horizontalno skaliranje: više servera iza load balansera">
+    <line class="ln-dash" x1="600" y1="15" x2="600" y2="365"/>
+    <text class="t tb" x="40" y="34">Vertikalno · scale up</text>
+    <text class="t tb" x="640" y="34">Horizontalno · scale out</text>
+
+    <rect class="bx" x="40" y="220" width="110" height="110" rx="10"/>
+    <text class="t tb" x="95" y="268" text-anchor="middle">2 vCPU</text>
+    <text class="ts" x="95" y="290" text-anchor="middle">4 GB RAM</text>
+    <line class="ln" x1="165" y1="275" x2="243" y2="275" marker-end="url(#ah)"/>
+    <rect class="bx-acc" x="260" y="70" width="280" height="260" rx="12"/>
+    <text class="tl" x="400" y="180" text-anchor="middle">16 vCPU</text>
+    <text class="t" x="400" y="210" text-anchor="middle">64 GB RAM</text>
+    <text class="ts" x="400" y="245" text-anchor="middle">ista mašina, jači hardver</text>
+    <text class="ts tacc" x="400" y="300" text-anchor="middle">plafon: najjača mašina koja postoji</text>
+
+    <rect class="bx" x="640" y="220" width="110" height="110" rx="10"/>
+    <text class="t tb" x="695" y="268" text-anchor="middle">2 vCPU</text>
+    <text class="ts" x="695" y="290" text-anchor="middle">4 GB RAM</text>
+    <line class="ln" x1="765" y1="275" x2="833" y2="275" marker-end="url(#ah)"/>
+
+    <rect class="bx-acc" x="850" y="55" width="320" height="50" rx="10"/>
+    <text class="t tb" x="1010" y="86" text-anchor="middle">Load balancer</text>
+    <rect class="bx" x="850" y="140" width="74" height="70" rx="8"/><text class="ts" x="887" y="172" text-anchor="middle">2 vCPU</text><text class="ts" x="887" y="192" text-anchor="middle">4 GB</text>
+    <rect class="bx" x="932" y="140" width="74" height="70" rx="8"/><text class="ts" x="969" y="172" text-anchor="middle">2 vCPU</text><text class="ts" x="969" y="192" text-anchor="middle">4 GB</text>
+    <rect class="bx" x="1014" y="140" width="74" height="70" rx="8"/><text class="ts" x="1051" y="172" text-anchor="middle">2 vCPU</text><text class="ts" x="1051" y="192" text-anchor="middle">4 GB</text>
+    <rect class="bx" x="1096" y="140" width="74" height="70" rx="8"/><text class="ts" x="1133" y="172" text-anchor="middle">2 vCPU</text><text class="ts" x="1133" y="192" text-anchor="middle">4 GB</text>
+    <line class="ln" x1="1010" y1="105" x2="887" y2="138" marker-end="url(#ah)"/>
+    <line class="ln" x1="1010" y1="105" x2="969" y2="138" marker-end="url(#ah)"/>
+    <line class="ln" x1="1010" y1="105" x2="1051" y2="138" marker-end="url(#ah)"/>
+    <line class="ln" x1="1010" y1="105" x2="1133" y2="138" marker-end="url(#ah)"/>
+    <rect class="bx-soft" x="850" y="255" width="320" height="75" rx="10"/>
+    <text class="t tb" x="1010" y="284" text-anchor="middle">Zajedničko stanje</text>
+    <text class="ts" x="1010" y="308" text-anchor="middle">baza · keš/sesije (Redis) · skladište fajlova</text>
+    <line class="ln" x1="887" y1="210" x2="887" y2="253" marker-end="url(#ah)"/>
+    <line class="ln" x1="969" y1="210" x2="969" y2="253" marker-end="url(#ah)"/>
+    <line class="ln" x1="1051" y1="210" x2="1051" y2="253" marker-end="url(#ah)"/>
+    <line class="ln" x1="1133" y1="210" x2="1133" y2="253" marker-end="url(#ah)"/>
+    <text class="ts" x="1010" y="360" text-anchor="middle">instance se dodaju i uklanjaju po potrebi</text>
+  </svg>
+  </div>
+  <div class="grid-2">
+    <div class="card bar" style="--bar:var(--c-port)">
+      <h3>Vertikalno skaliranje (scale up)</h3>
+      <p>Ista mašina dobija jači hardver: više procesora, više memorije, brži disk.</p>
+      <ul>
+        <li><b>Prednost:</b> aplikacija se ne menja i <b>load balancer nije potreban</b>, jer i dalje postoji samo jedan server.</li>
+        <li><b>Plafon:</b> postoji najjača mašina koju je moguće kupiti, a cena raste brže od snage.</li>
+        <li><b>Jedna tačka otkaza:</b> ako ta mašina padne, pada ceo sistem.</li>
+        <li><b>Prekid rada:</b> nadogradnja hardvera obično znači restart, dakle ispad.</li>
+      </ul>
+    </div>
+    <div class="card bar" style="--bar:var(--c-path)">
+      <h3>Horizontalno skaliranje (scale out)</h3>
+      <p>Dodaje se više istih, manjih mašina koje rade paralelno.</p>
+      <ul>
+        <li><b>Prednost:</b> praktično nema plafona, a otkaz jedne instance ne obara sistem.</li>
+        <li><b>Elastičnost:</b> instance se dodaju pri vršnom opterećenju i gase kad ono prođe.</li>
+        <li><b>Cena:</b> neko mora da raspodeli saobraćaj. <b>Tek ovde load balancer postaje potreban.</b></li>
+        <li><b>Uslov:</b> aplikacija mora biti <b>stateless</b>, jer svaki sledeći zahtev istog korisnika može stići na drugu instancu.</li>
+      </ul>
+    </div>
+  </div>
+  <h4>Šta mora da se promeni da bi aplikacija radila na više instanci</h4>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Šta</th><th>Problem na više instanci</th><th>Rešenje</th></tr></thead>
+    <tbody>
+      <tr><td>Sesije</td><td>Sesija sačuvana u memoriji ili na disku servera A ne postoji na serveru B. Sledeći zahtev ode na B i korisnik je „odjavljen".</td><td>zajedničko skladište sesija (Redis, baza) ili token koji sam nosi identitet</td></tr>
+      <tr><td>Keš</td><td>Svaka instanca ima svoj keš, pa podaci postaju nekonzistentni, a brisanje keša važi samo za jednu instancu.</td><td>zajednički keš server (Redis, Memcached)</td></tr>
+      <tr><td>Upload fajlova</td><td>Slika sačuvana na lokalnom disku servera A ne postoji na B i C.</td><td>deljeno skladište fajlova (npr. S3)</td></tr>
+      <tr><td>Pozadinski poslovi</td><td>Red poslova sačuvan lokalno vidi samo jedna instanca.</td><td>centralni red poruka (Redis, RabbitMQ, baza)</td></tr>
+      <tr><td>Zakazani zadaci (cron)</td><td>Isti zadatak (npr. slanje newslettera) izvrši se na svakoj instanci.</td><td>pokretanje na jednoj instanci ili zaključavanje (lock)</td></tr>
+      <tr><td>Tajni ključevi</td><td>Kolačić potpisan ili šifrovan na A ne može da se proveri na B ako se ključevi razlikuju.</td><td>ista konfiguracija i ključevi na svim instancama</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-title="08 · Da li je potreban load balancer">
+<div class="inner">
+  <p class="eyebrow">08 · Load balancer je opcioni sloj</p>
+  <h2>Isti zahtev, sa load balanserom i bez njega</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1200 300" role="img" aria-label="Poređenje: klijent direktno do jednog servera, ili klijent preko load balansera do više servera">
+    <line class="ln-dash" x1="600" y1="15" x2="600" y2="285"/>
+    <text class="t tb" x="30" y="34">Bez load balansera · jedan server</text>
+    <text class="t tb" x="630" y="34">Sa load balanserom · više servera</text>
+
+    <rect class="bx" x="30" y="115" width="150" height="70" rx="10"/>
+    <text class="t tb" x="105" y="148" text-anchor="middle">Klijent</text>
+    <text class="ts" x="105" y="170" text-anchor="middle">browser, curl…</text>
+    <line class="ln" x1="180" y1="150" x2="358" y2="150" marker-end="url(#ah)"/>
+    <text class="ts" x="269" y="138" text-anchor="middle">TCP + TLS + HTTP</text>
+    <rect class="bx" x="360" y="85" width="210" height="130" rx="10"/>
+    <text class="t tb" x="465" y="117" text-anchor="middle">Server</text>
+    <text class="tm" x="465" y="142" text-anchor="middle">203.0.113.20</text>
+    <text class="ts" x="465" y="166" text-anchor="middle">javna IP · port 443</text>
+    <text class="ts" x="465" y="188" text-anchor="middle">sam radi TLS</text>
+    <text class="ts" x="300" y="268" text-anchor="middle">DNS → IP samog servera</text>
+
+    <rect class="bx" x="630" y="115" width="120" height="70" rx="10"/>
+    <text class="t tb" x="690" y="148" text-anchor="middle">Klijent</text>
+    <text class="ts" x="690" y="170" text-anchor="middle">isti zahtev</text>
+    <line class="ln" x1="750" y1="150" x2="798" y2="150" marker-end="url(#ah)"/>
+    <rect class="bx-acc" x="800" y="105" width="160" height="90" rx="10"/>
+    <text class="t tb" x="880" y="140" text-anchor="middle">Load balancer</text>
+    <text class="tm" x="880" y="163" text-anchor="middle">203.0.113.10</text>
+    <text class="ts" x="880" y="183" text-anchor="middle">javna IP · TLS</text>
+    <rect class="bx" x="1020" y="45" width="160" height="56" rx="8"/>
+    <text class="t tb" x="1100" y="69" text-anchor="middle">Server A</text><text class="tm" x="1100" y="89" text-anchor="middle">10.0.1.11</text>
+    <rect class="bx" x="1020" y="122" width="160" height="56" rx="8"/>
+    <text class="t tb" x="1100" y="146" text-anchor="middle">Server B</text><text class="tm" x="1100" y="166" text-anchor="middle">10.0.1.12</text>
+    <rect class="bx" x="1020" y="199" width="160" height="56" rx="8"/>
+    <text class="t tb" x="1100" y="223" text-anchor="middle">Server C</text><text class="tm" x="1100" y="243" text-anchor="middle">10.0.1.13</text>
+    <line class="ln" x1="960" y1="150" x2="1018" y2="75" marker-end="url(#ah)"/>
+    <line class="ln" x1="960" y1="150" x2="1018" y2="150" marker-end="url(#ah)"/>
+    <line class="ln" x1="960" y1="150" x2="1018" y2="225" marker-end="url(#ah)"/>
+    <text class="ts" x="905" y="282" text-anchor="middle">DNS → IP load balansera; serveri su u privatnoj mreži</text>
+  </svg>
+  </div>
+  <div class="grid-2">
+    <div class="card bar" style="--bar:var(--c-path)">
+      <h3>Kada je dovoljan jedan server, bez load balansera</h3>
+      <p>Većina malih i srednjih aplikacija radi ovako: školski projekti, sajtovi firmi, interni sistemi, aplikacije sa nekoliko stotina korisnika.</p>
+      <ul>
+        <li>DNS A zapis pokazuje direktno na javnu IP adresu servera.</li>
+        <li>Web server na toj mašini sluša na portu 443 i sam radi TLS.</li>
+        <li>Rast se rešava vertikalno: jačom mašinom.</li>
+        <li>Mana je jedna tačka otkaza: pad servera znači pad cele aplikacije.</li>
+      </ul>
+    </div>
+    <div class="card bar" style="--bar:var(--accent)">
+      <h3>Kada load balancer postaje potreban</h3>
+      <ul>
+        <li><b>Horizontalno skaliranje:</b> postoji više instanci, pa neko mora da odluči koja prima zahtev.</li>
+        <li><b>Visoka dostupnost:</b> aplikacija mora da radi i kad jedan server padne.</li>
+        <li><b>Deploy bez prekida:</b> instance se ažuriraju jedna po jedna dok ostale primaju saobraćaj.</li>
+        <li><b>Zaštita i centralizacija:</b> serveri nisu izloženi internetu, a TLS sertifikat je na jednom mestu.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout"><p><b>Load balancer nije deo HTTP protokola.</b> Zahtev i odgovor izgledaju potpuno isto sa njim i bez njega, i klijent ne može da primeti razliku. To je infrastrukturna odluka koja se donosi tek kada jedan server više nije dovoljan ili kada ispad nije prihvatljiv.</p></div>
+</div>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-title="09 · Kako radi load balancer">
+<div class="inner">
+  <p class="eyebrow">09 · Kako radi load balancer</p>
+  <h2>Jedna javna adresa, više servera iza nje</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="Load balancer raspoređuje klijente na ispravne servere i izbacuje server koji pada health check">
+    <rect class="bx" x="20" y="50" width="140" height="56" rx="8"/><text class="t" x="90" y="84" text-anchor="middle">Klijent 1</text>
+    <rect class="bx" x="20" y="172" width="140" height="56" rx="8"/><text class="t" x="90" y="206" text-anchor="middle">Klijent 2</text>
+    <rect class="bx" x="20" y="294" width="140" height="56" rx="8"/><text class="t" x="90" y="328" text-anchor="middle">Klijent 3</text>
+    <line class="ln" x1="160" y1="78" x2="328" y2="185" marker-end="url(#ah)"/>
+    <line class="ln" x1="160" y1="200" x2="328" y2="200" marker-end="url(#ah)"/>
+    <line class="ln" x1="160" y1="322" x2="328" y2="215" marker-end="url(#ah)"/>
+
+    <rect class="bx-acc" x="330" y="130" width="230" height="140" rx="12"/>
+    <text class="t tb" x="445" y="168" text-anchor="middle">Load balancer</text>
+    <text class="tm" x="445" y="194" text-anchor="middle">VIP 203.0.113.10:443</text>
+    <text class="ts" x="445" y="220" text-anchor="middle">TLS terminacija</text>
+    <text class="ts" x="445" y="244" text-anchor="middle">algoritam: least connections</text>
+
+    <rect class="bx" x="720" y="30" width="260" height="80" rx="10"/>
+    <text class="t tb" x="740" y="62">Server A · 10.0.1.11</text>
+    <text class="ts" x="740" y="88">ispravan · 12 aktivnih konekcija</text>
+    <rect class="bx" x="720" y="160" width="260" height="80" rx="10" style="stroke:#c2410c;stroke-width:2.4"/>
+    <text class="t tb" x="740" y="192">Server B · 10.0.1.12</text>
+    <text class="ts tacc" x="740" y="218">ispravan · 9 konekcija ← bira se</text>
+    <rect class="bx-bad" x="720" y="290" width="260" height="80" rx="10"/>
+    <text class="t tb tbad" x="740" y="322">Server C · 10.0.1.13</text>
+    <text class="ts tbad" x="740" y="348">izbačen iz rotacije</text>
+
+    <line class="ln" x1="560" y1="185" x2="718" y2="72" marker-end="url(#ah)"/>
+    <line class="ln-acc" x1="560" y1="200" x2="716" y2="200" marker-end="url(#aha)"/>
+    <line class="ln-bad" x1="560" y1="215" x2="718" y2="328" marker-end="url(#ahr)"/>
+    <text class="ts tok" x="730" y="132">health check GET /health → 200</text>
+    <text class="ts tbad" x="730" y="392">health check GET /health → timeout</text>
+    <text class="ts" x="445" y="295" text-anchor="middle">ka serverima: HTTP, privatna mreža</text>
+  </svg>
+  </div>
+  <div class="grid-2">
+    <div>
+      <h4 style="margin-top:0">Šta radi</h4>
+      <ul>
+        <li><b>Raspodela opterećenja.</b> Zahtevi se raspoređuju na instance, pa nijedna nije preopterećena dok druge stoje.</li>
+        <li><b>Health check.</b> LB periodično šalje kontrolni zahtev svakoj instanci (npr. <code>GET /health</code>). Instanca koja ne odgovori izbacuje se iz rotacije, a vraća se kad ponovo odgovori. Korisnik ispad ne primećuje.</li>
+        <li><b>TLS terminacija.</b> LB dešifruje saobraćaj i ka serverima u privatnoj mreži šalje običan HTTP, pa sertifikat postoji na jednom mestu.</li>
+      </ul>
+      <h4>L4 i L7</h4>
+      <p><b>L4</b> raspoređuje po IP adresi i portu i ne čita HTTP sadržaj. <b>L7</b> čita zahtev i može da rutira po putanji ili zaglavlju (<code>/api/*</code> na jednu grupu servera, <code>/admin/*</code> na drugu). Primeri: Nginx, HAProxy, Traefik, AWS ALB, Cloudflare.</p>
+    </div>
+    <div>
+      <h4 style="margin-top:0">Kako bira server</h4>
+      <ul>
+        <li><b>Round robin:</b> redom A, B, C, A, B… Jednostavno, ali ne vidi koliko je ko opterećen.</li>
+        <li><b>Least connections:</b> šalje onome ko trenutno ima najmanje otvorenih konekcija. Bolje kad zahtevi traju različito dugo.</li>
+        <li><b>IP hash / sticky sessions:</b> isti klijent uvek ide na isti server. To je zakrpa za aplikaciju koja drži stanje lokalno. Padom tog servera korisnik svejedno gubi sesiju.</li>
+      </ul>
+      <h4>Šta aplikacija vidi iza load balansera</h4>
+      <p>Konekciju aplikaciji otvara LB, pa ona kao IP klijenta vidi adresu LB-a, a pošto je TLS završen na LB-u, misli da je zahtev došao preko običnog HTTP-a. Zato LB dodaje zaglavlja <code>X-Forwarded-For</code> (prava IP adresa klijenta) i <code>X-Forwarded-Proto: https</code>. Aplikaciji se mora reći da veruje tim zaglavljima samo kada dolaze od LB-a, jer bi ih inače svako mogao lažirati.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-title="10 · Serverska mašina">
+<div class="inner">
+  <p class="eyebrow">10 · Serverska mašina</p>
+  <h2>IP adresa, port, web server, aplikacija</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1000 470" role="img" aria-label="Slojevi serverske mašine: IP, port, web server, izvršno okruženje, aplikacija">
+    <line class="ln" x1="10" y1="85" x2="148" y2="85" marker-end="url(#ah)"/>
+    <text class="ts" x="75" y="72" text-anchor="middle">TCP konekcija</text>
+    <text class="ts" x="75" y="106" text-anchor="middle">od klijenta ili LB-a</text>
+
+    <rect class="bx-soft" x="150" y="15" width="835" height="440" rx="16"/>
+    <text class="t tb" x="175" y="44">Serverska mašina · IP adresa</text>
+
+    <rect class="bx" x="175" y="60" width="785" height="50" rx="8"/>
+    <text class="t" x="195" y="91"><tspan class="tb">Port 443</tspan> (ili 80 iza LB-a) · OS predaje konekciju procesu koji „sluša" na tom portu</text>
+
+    <rect class="bx" x="175" y="130" width="785" height="70" rx="8"/>
+    <text class="t tb" x="195" y="160">Web server · Nginx, Apache, IIS</text>
+    <text class="ts" x="195" y="184">prihvata konekcije, parsira HTTP, statične fajlove (CSS, JS, slike) servira sam, a dinamične zahteve prosleđuje dalje</text>
+
+    <line class="ln" x1="567" y1="200" x2="567" y2="233" marker-end="url(#ah)"/>
+    <text class="ts" x="582" y="222">prosleđivanje: HTTP (reverse proxy) ili FastCGI</text>
+
+    <rect class="bx" x="175" y="235" width="785" height="65" rx="8"/>
+    <text class="t tb" x="195" y="262">Izvršno okruženje aplikacije</text>
+    <text class="ts" x="195" y="285">procesi koji izvršavaju kod aplikacije: PHP-FPM, Node.js, Python, Java, .NET…</text>
+
+    <line class="ln" x1="567" y1="300" x2="567" y2="328" marker-end="url(#ah)"/>
+
+    <rect class="bx-acc" x="175" y="330" width="785" height="110" rx="8"/>
+    <text class="t tb" x="195" y="356">Aplikacija (web framework)</text>
+    <rect class="bx" x="196" y="375" width="112" height="44" rx="22"/><text class="ts" x="252" y="402" text-anchor="middle" style="fill:#1c1b19">Ulazna tačka</text>
+    <text class="t" x="315" y="402" text-anchor="middle">→</text>
+    <rect class="bx" x="322" y="375" width="112" height="44" rx="22"/><text class="ts" x="378" y="402" text-anchor="middle" style="fill:#1c1b19">Middleware</text>
+    <text class="t" x="441" y="402" text-anchor="middle">→</text>
+    <rect class="bx" x="448" y="375" width="112" height="44" rx="22"/><text class="ts" x="504" y="402" text-anchor="middle" style="fill:#1c1b19">Ruter</text>
+    <text class="t" x="567" y="402" text-anchor="middle">→</text>
+    <rect class="bx" x="574" y="375" width="112" height="44" rx="22"/><text class="ts" x="630" y="402" text-anchor="middle" style="fill:#1c1b19">Kontroler</text>
+    <text class="t" x="693" y="402" text-anchor="middle">→</text>
+    <rect class="bx" x="700" y="375" width="112" height="44" rx="22"/><text class="ts" x="756" y="402" text-anchor="middle" style="fill:#1c1b19">Poslovna logika</text>
+    <text class="t" x="819" y="402" text-anchor="middle">→</text>
+    <rect class="bx" x="826" y="375" width="112" height="44" rx="22"/><text class="ts" x="882" y="402" text-anchor="middle" style="fill:#1c1b19">Baza</text>
+  </svg>
+  </div>
+  <div class="grid-2">
+    <div class="stack">
+      <div class="card bar"><h3>IP adresa</h3><p>Dovodi paket do <b>mašine</b>. Bez load balansera to je javna adresa servera. Iza load balansera je privatna (<code>10.0.1.12</code>), pa server sa interneta nije direktno dostupan.</p></div>
+      <div class="card bar"><h3>Port</h3><p>Dovodi konekciju do <b>procesa</b> na toj mašini. Na jednoj IP adresi istovremeno rade web server, baza i SSH, svaki na svom portu. Par IP + port zove se <b>socket</b>.</p>
+        <p class="mono" style="font-size:13.5px">80 HTTP · 443 HTTPS · 22 SSH · 3306 MySQL · 5432 PostgreSQL · 6379 Redis · 3000/8000/8080 razvojni serveri</p></div>
+    </div>
+    <div class="stack">
+      <div class="card bar"><h3>Web server</h3><p>Proces vezan za port. Prihvata konekcije, parsira sirov HTTP tekst i odlučuje: ako traženi fajl postoji u javnom direktorijumu (slika, CSS), vraća ga odmah. Sve ostalo prosleđuje aplikaciji. Javno je samo izabrani direktorijum, pa konfiguracija i izvorni kod nisu dostupni preko URL-a.</p></div>
+      <div class="card bar"><h3>Izvršno okruženje i aplikacija</h3><p>Web server sam ne izvršava kod aplikacije. Zahtev predaje procesu koji to ume, i to kao reverse proxy preko HTTP-a ili preko protokola kao što je FastCGI. Broj tih procesa određuje koliko zahteva jedna mašina obrađuje istovremeno, što je prirodna granica vertikalnog skaliranja.</p></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-title="11 · Rute i namene">
+<div class="inner">
+  <p class="eyebrow">11 · Rute i njihove namene</p>
+  <h2>Sedam ruta pokriva ceo životni ciklus resursa</h2>
+  <p class="lead" style="margin-bottom:20px">Isti par metoda + putanja može da služi različitim ekranima. Koji ekran se dobija zavisi od toga ko pita (kupac ili administrator) i u kom formatu (HTML stranica ili JSON).</p>
+  <div class="tbl-wrap routes">
+  <table>
+    <thead><tr><th>Ruta</th><th>Šta vraća</th><th>Moguće namene</th><th>Posle obrade</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b class="seg-method">GET</b><br><code class="seg-path">/proizvodi</code></td>
+        <td>Listu resursa<br><span class="sc s2">200</span></td>
+        <td><ul>
+          <li><b>Katalog za kupce:</b> kartice proizvoda, filteri i straničenje kroz query (<code>?kategorija=3&amp;strana=2</code>).</li>
+          <li><b>Admin tabela:</b> svi proizvodi sa zalihama i dugmadima „Izmeni" i „Obriši".</li>
+          <li><b>API:</b> JSON lista za mobilnu aplikaciju ili SPA.</li>
+        </ul></td>
+        <td>Samo čitanje, bez preusmerenja.</td>
+      </tr>
+      <tr class="form-row">
+        <td><b class="seg-method">GET</b><br><code class="seg-path">/proizvodi/create</code></td>
+        <td>Praznu formu za unos<br><span class="sc s2">200</span></td>
+        <td><ul>
+          <li><b>Admin:</b> forma „Dodaj proizvod".</li>
+          <li><b>Korisnik:</b> forma „Postavi oglas", kada korisnici sami dodaju sadržaj.</li>
+        </ul></td>
+        <td>Ništa ne menja. Submit forme šalje <b>POST /proizvodi</b>.</td>
+      </tr>
+      <tr>
+        <td><b class="seg-method">POST</b><br><code class="seg-path">/proizvodi</code></td>
+        <td>Kreira novi resurs</td>
+        <td><ul>
+          <li><b>Prijem podataka iz forme za unos</b>, kao cilj njenog submit-a.</li>
+          <li><b>API:</b> kreiranje iz mobilne ili druge aplikacije.</li>
+        </ul></td>
+        <td><span class="ok">Uspeh:</span> preusmerenje na detalje novog proizvoda, na listu, ili nazad na praznu formu („sačuvaj i dodaj još"). API: <span class="sc s2">201</span> + <code>Location</code>.<br><span class="err">Greška:</span> preusmerenje nazad na <b>/proizvodi/create</b>, sa greškama i starim unosom u sesiji. API: <span class="sc s4">422</span>.</td>
+      </tr>
+      <tr>
+        <td><b class="seg-method">GET</b><br><code class="seg-path">/proizvodi/{id}</code></td>
+        <td>Jedan resurs<br><span class="sc s2">200</span> / <span class="sc s4">404</span></td>
+        <td><ul>
+          <li><b>Stranica proizvoda za kupca:</b> opis, slike, cena, recenzije, dugme „Dodaj u korpu".</li>
+          <li><b>Admin pregled:</b> zalihe, istorija izmena, porudžbine tog proizvoda.</li>
+          <li><b>API:</b> JSON jednog proizvoda.</li>
+        </ul></td>
+        <td>Samo čitanje. Nepostojeći <code>id</code> daje 404.</td>
+      </tr>
+      <tr class="form-row">
+        <td><b class="seg-method">GET</b><br><code class="seg-path">/proizvodi/{id}/edit</code></td>
+        <td>Formu popunjenu trenutnim vrednostima<br><span class="sc s2">200</span></td>
+        <td><ul>
+          <li><b>Admin:</b> izmena cene, opisa, zaliha.</li>
+          <li><b>Korisnik:</b> izmena sopstvenog oglasa ili profila. Za tuđi dobija <span class="sc s4">403</span>.</li>
+        </ul></td>
+        <td>Ništa ne menja. Submit forme šalje <b>PUT/PATCH /proizvodi/{id}</b>.</td>
+      </tr>
+      <tr>
+        <td><b class="seg-method">PUT / PATCH</b><br><code class="seg-path">/proizvodi/{id}</code></td>
+        <td>Primenjuje izmenu</td>
+        <td><ul>
+          <li><b>Prijem podataka iz forme za izmenu</b>, kao cilj njenog submit-a.</li>
+          <li><b>PATCH za pojedinačne akcije:</b> „Sakrij proizvod", promena samo zaliha direktno iz tabele.</li>
+          <li><b>API:</b> izmena iz druge aplikacije.</li>
+        </ul></td>
+        <td><span class="ok">Uspeh:</span> preusmerenje na detalje ili listu, uz poruku „Sačuvano". API: <span class="sc s2">200</span> / <span class="sc s2">204</span>.<br><span class="err">Greška:</span> preusmerenje nazad na <b>/proizvodi/{id}/edit</b>, sa greškama i starim unosom u sesiji. API: <span class="sc s4">422</span>.</td>
+      </tr>
+      <tr>
+        <td><b class="seg-method">DELETE</b><br><code class="seg-path">/proizvodi/{id}</code></td>
+        <td>Briše resurs</td>
+        <td><ul>
+          <li><b>Dugme „Obriši"</b> u admin tabeli ili na stranici detalja, obično uz potvrdu.</li>
+          <li><b>API:</b> brisanje iz druge aplikacije.</li>
+        </ul></td>
+        <td><span class="ok">Uspeh:</span> preusmerenje na listu, uz poruku „Obrisano". API: <span class="sc s2">204</span>.<br><span class="err">Nema prava:</span> <span class="sc s4">403</span>.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="grid-3" style="margin-top:20px">
+    <div class="card bar"><h3>Rute za forme postoje samo u HTML aplikacijama</h3><p><code>/create</code> i <code>/{id}/edit</code> samo vraćaju formu i ništa ne menjaju. API ih nema, jer klijent (mobilna aplikacija, SPA) sam crta formu i šalje samo POST ili PUT. Nazivi <code>create</code> i <code>edit</code> su česta konvencija. Mogu se zvati i <code>/novi</code> i <code>/izmena</code>.</p></div>
+    <div class="card bar"><h3>Kupac i administrator</h3><p>Ista lista može biti katalog i admin tabela. Obično se admin deo izdvoji u posebnu grupu ruta sa prefiksom (<code>/admin/proizvodi</code>) i zaštiti middleware-om koji proverava ulogu. Druga mogućnost je jedna ruta koja vraća drugačiji prikaz u zavisnosti od uloge.</p></div>
+    <div class="card bar"><h3>Forma i metode</h3><p>HTML forma ume da pošalje samo GET i POST. Forma za izmenu i dugme za brisanje zato šalju POST sa skrivenim poljem <code>_method=PUT</code> ili <code>_method=DELETE</code>, a ruter zahtev usmerava na odgovarajuću rutu.</p></div>
+  </div>
+</div>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-title="12 · Forme i preusmerenja">
+<div class="inner">
+  <p class="eyebrow">12 · Forme i preusmerenja</p>
+  <h2>Post / Redirect / Get: forma, submit, preusmerenje</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 1200 700" role="img" aria-label="Sekvenca: otvaranje forme za izmenu, neuspešan submit sa preusmerenjem nazad na formu i greškama u sesiji, pa uspešan submit sa preusmerenjem na detalje">
+    <rect class="bx-band" x="20" y="66" width="1160" height="92" rx="8"/>
+    <rect class="bx-band" x="20" y="168" width="1160" height="275" rx="8" style="fill:#fbeaea"/>
+    <rect class="bx-band" x="20" y="453" width="1160" height="237" rx="8" style="fill:#e6f4ea"/>
+    <text class="t tb" x="34" y="92">Otvaranje</text>
+    <text class="t tb" x="34" y="112">forme</text>
+    <text class="t tb tbad" x="34" y="194">Greška</text>
+    <text class="t tb tbad" x="34" y="214">validacije</text>
+    <text class="t tb tok" x="34" y="479">Uspeh</text>
+
+    <rect class="bx" x="140" y="10" width="160" height="44" rx="8"/>
+    <text class="t tb" x="220" y="38" text-anchor="middle">Browser</text>
+    <rect class="bx" x="620" y="10" width="160" height="44" rx="8"/>
+    <text class="t tb" x="700" y="38" text-anchor="middle">Server</text>
+    <rect class="bx-soft" x="980" y="10" width="160" height="44" rx="8"/>
+    <text class="t tb" x="1060" y="38" text-anchor="middle">Sesija</text>
+    <line class="ln-dash" x1="220" y1="54" x2="220" y2="690"/>
+    <line class="ln-dash" x1="700" y1="54" x2="700" y2="690"/>
+    <line class="ln-dash" x1="1060" y1="54" x2="1060" y2="690"/>
+
+    <!-- otvaranje -->
+    <line class="ln" x1="220" y1="100" x2="698" y2="100" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="92" text-anchor="middle">GET /proizvodi/42/edit</text>
+    <line class="ln" x1="700" y1="138" x2="222" y2="138" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="130" text-anchor="middle">200 · forma sa trenutnim vrednostima</text>
+
+    <!-- greska -->
+    <line class="ln" x1="220" y1="198" x2="698" y2="198" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="190" text-anchor="middle">POST /proizvodi/42 · _method=PUT · cena=-5</text>
+    <rect class="bx" x="600" y="212" width="200" height="28" rx="6" style="stroke:#b91c1c"/>
+    <text class="ts tbad" x="700" y="231" text-anchor="middle">validacija ne prolazi</text>
+    <line class="ln" x1="700" y1="268" x2="1058" y2="268" marker-end="url(#ah)"/>
+    <text class="ts" x="880" y="260" text-anchor="middle">upiši greške + stari unos (flash)</text>
+    <line class="ln-acc" x1="700" y1="304" x2="224" y2="304" marker-end="url(#aha)"/>
+    <text class="tm" x="460" y="296" text-anchor="middle">302 · Location: /proizvodi/42/edit</text>
+    <line class="ln" x1="220" y1="342" x2="698" y2="342" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="334" text-anchor="middle">GET /proizvodi/42/edit (automatski)</text>
+    <line class="ln" x1="700" y1="378" x2="1058" y2="378" marker-start="url(#ah)" marker-end="url(#ah)"/>
+    <text class="ts" x="880" y="370" text-anchor="middle">pročitaj greške i stari unos, pa ih obriši</text>
+    <line class="ln" x1="700" y1="420" x2="222" y2="420" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="412" text-anchor="middle">200 · forma sa starim unosom i greškama</text>
+
+    <!-- uspeh -->
+    <line class="ln" x1="220" y1="485" x2="698" y2="485" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="477" text-anchor="middle">POST /proizvodi/42 · _method=PUT · cena=4500</text>
+    <rect class="bx" x="590" y="499" width="220" height="28" rx="6" style="stroke:#15803d"/>
+    <text class="ts tok" x="700" y="518" text-anchor="middle">validacija prolazi · upis u bazu</text>
+    <line class="ln" x1="700" y1="555" x2="1058" y2="555" marker-end="url(#ah)"/>
+    <text class="ts" x="880" y="547" text-anchor="middle">flash poruka „Proizvod sačuvan"</text>
+    <line class="ln-acc" x1="700" y1="592" x2="224" y2="592" marker-end="url(#aha)"/>
+    <text class="tm" x="460" y="584" text-anchor="middle">303 · Location: /proizvodi/42</text>
+    <line class="ln" x1="220" y1="630" x2="698" y2="630" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="622" text-anchor="middle">GET /proizvodi/42 (automatski)</text>
+    <line class="ln" x1="700" y1="668" x2="222" y2="668" marker-end="url(#ah)"/>
+    <text class="tm" x="460" y="660" text-anchor="middle">200 · detalji proizvoda + poruka uspeha</text>
+  </svg>
+  </div>
+  <div class="grid-3">
+    <div class="card bar"><h3>Zašto preusmerenje, a ne odmah stranica</h3><p>Kad bi server na POST odmah odgovorio HTML stranicom, poslednji zahtev u browseru bio bi taj POST. Osvežavanje (F5) bi ga poslalo ponovo, uz upozorenje „Confirm Form Resubmission", i napravilo bi duplikat. Posle preusmerenja poslednji zahtev je GET, pa je osvežavanje bezbedno, a u adresnoj traci je adresa stranice koja se gleda.</p></div>
+    <div class="card bar"><h3>Zašto sesija</h3><p>HTTP je bez stanja. Greške nastaju u zahtevu POST, a prikazuju se u sledećem, odvojenom zahtevu GET. Između njih server ih čuva u sesiji, koju browser identifikuje kolačićem. To su „flash" podaci: žive tačno jedan naredni zahtev i zatim se brišu. Čuvaju se greške po poljima i stari unos, da korisnik ne kuca sve ponovo (lozinke se nikad ne vraćaju).</p></div>
+    <div class="card bar"><h3>302, 303, 307, 308</h3><p><b>303 See Other</b> eksplicitno kaže „sledeći zahtev pošalji kao GET", pa je to tačan kod za PRG. <b>302</b> browseri u praksi takođe pretvaraju u GET i on je u frameworcima čest podrazumevani izbor. <b>307</b> i <b>308</b> čuvaju metodu i telo, pa se za PRG ne koriste.</p></div>
+  </div>
+  <h4>Gde preusmerenja vode</h4>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Situacija</th><th>Preusmerava na</th><th>Šta se prenosi kroz sesiju</th></tr></thead>
+    <tbody>
+      <tr><td>Unos (<code>POST /proizvodi</code>) nije prošao validaciju</td><td><code>GET /proizvodi/create</code></td><td>greške po poljima, stari unos</td></tr>
+      <tr><td>Unos uspeo</td><td><code>GET /proizvodi/{novi id}</code>, <code>GET /proizvodi</code> ili ponovo prazna forma</td><td>poruka „Proizvod dodat"</td></tr>
+      <tr><td>Izmena (<code>PUT/PATCH /proizvodi/{id}</code>) nije prošla validaciju</td><td><code>GET /proizvodi/{id}/edit</code></td><td>greške po poljima, stari unos</td></tr>
+      <tr><td>Izmena uspela</td><td><code>GET /proizvodi/{id}</code> ili <code>GET /proizvodi</code></td><td>poruka „Sačuvano"</td></tr>
+      <tr><td>Brisanje uspelo</td><td><code>GET /proizvodi</code></td><td>poruka „Obrisano"</td></tr>
+      <tr><td>Zaštićena stranica bez prijave</td><td><code>GET /login</code></td><td>adresa koju je korisnik hteo da otvori</td></tr>
+      <tr><td>Uspešna prijava</td><td>zapamćena adresa ili početna strana</td><td>identitet prijavljenog korisnika</td></tr>
+      <tr><td>Stara adresa resursa</td><td>nova adresa, trajno (<code>301</code> / <code>308</code>)</td><td>ništa</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout"><p><b>API ne preusmerava na greške.</b> Kada formu šalje JavaScript (<code>fetch</code>) ili mobilna aplikacija, server odgovara direktno: <code>422</code> sa greškama u JSON telu, ili <code>201</code>/<code>200</code> sa podacima. Klijent sam odlučuje šta da prikaže. Preusmerenja i flash podaci u sesiji su obrazac klasičnih HTML formi, gde browser sam prati <code>Location</code>.</p></div>
+</div>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-title="13 · Obrada u aplikaciji">
+<div class="inner">
+  <p class="eyebrow">13 · Obrada u aplikaciji</p>
+  <h2>Kako aplikacija pretvara zahtev u odgovor</h2>
+  <div class="grid-2">
+    <div class="stack">
+      <div class="card bar"><h3>Ruter</h3><p>Poredi metodu i putanju zahteva sa tabelom ruta i bira funkciju (handler) koja obrađuje zahtev. Ista putanja sa drugom metodom je druga ruta. Ako putanja ne postoji, odgovor je <code>404</code>. Ako postoji, ali za drugu metodu, odgovor je <code>405</code>.</p></div>
+      <div class="card bar"><h3>Parametri putanje</h3><p>Promenljivi deo putanje (<code>{id}</code>) ruter izdvaja i predaje handleru. Za <code>/proizvodi/42/edit</code> handler dobija <code>id = 42</code>, traži taj red u bazi i popunjava formu. Ako reda nema, vraća <code>404</code>.</p></div>
+      <div class="card bar"><h3>Middleware</h3><p>Slojevi kroz koje zahtev prolazi pre handlera, a odgovor posle njega: provera identiteta i uloge, logovanje, CORS, ograničenje broja zahteva, učitavanje sesije. Svaki sloj može da prekine zahtev i odmah vrati odgovor (<code>401</code>, <code>403</code>, <code>429</code>, preusmerenje na prijavu), pa handler tada nikad ne bude pozvan.</p></div>
+      <div class="card bar"><h3>Validacija</h3><p>Pre upisa u bazu handler proverava podatke iz tela: obavezna polja, tipove, opsege, jedinstvenost. Ishod određuje odgovor: kod HTML forme preusmerenje nazad na formu, kod API-ja <code>422</code>.</p></div>
+    </div>
+    <div>
+      <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Deo zahteva</th><th>Kako ga aplikacija koristi</th></tr></thead>
+        <tbody>
+          <tr><td><b class="seg-method">Metoda</b></td><td>Zajedno sa putanjom bira handler.</td></tr>
+          <tr><td><b class="seg-host">Host</b></td><td>Određuje koji sajt se traži kad jedan server opslužuje više domena, ili koji klijent (tenant) kad svaki ima svoj subdomen.</td></tr>
+          <tr><td><b class="seg-path">Putanja</b></td><td>Ključ za tabelu ruta.</td></tr>
+          <tr><td><b class="seg-query">Query</b></td><td>Filtriranje, sortiranje i straničenje rezultata: <code>kategorija=3</code>, <code>sort=cena</code>, <code>strana=2</code>.</td></tr>
+          <tr><td><b class="seg-header">Zaglavlja</b></td><td>Identitet (<code>Authorization</code>, kolačić sesije), format (<code>Accept</code>, <code>Content-Type</code>), keširanje (<code>If-None-Match</code>).</td></tr>
+          <tr><td><b class="seg-body">Telo</b></td><td>Parsira se prema <code>Content-Type</code> (JSON, polja forme, fajl), pa se validira. Neispravan format daje <code>400</code>. Ispravan format sa lošim podacima daje <code>422</code> ili preusmerenje nazad na formu.</td></tr>
+          <tr><td><b class="seg-frag">Fragment</b></td><td>Ne postoji na serveru, nikad nije poslat.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="callout">
+        <p><b>Rezultat handlera postaje HTTP odgovor.</b> Programer bira jedno od dva: <b>stranicu ili podatke</b> (<code>200</code> uz HTML ili JSON, <code>201</code> uz novi resurs, <code>204</code> bez tela) ili <b>preusmerenje</b> (<code>302</code>/<code>303</code> sa zaglavljem <code>Location</code>, bez sadržaja koji se prikazuje). Framework zatim taj rezultat serijalizuje u tekst odgovora.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-title="14 · HTTP odgovor">
+<div class="inner">
+  <p class="eyebrow">14 · Anatomija HTTP odgovora</p>
+  <h2>Odgovor ima istu strukturu kao zahtev</h2>
+  <div class="grid-2">
+    <div>
+      <h4 style="margin-top:0">Uspeh: 200 OK</h4>
+<pre><span class="seg-version">HTTP/1.1</span> <span class="seg-method">200 OK</span>
+<span class="seg-header">Date:</span> Mon, 12 Oct 2026 08:23:00 GMT
+<span class="seg-header">Content-Type:</span> application/json
+<span class="seg-header">Content-Length:</span> 1834
+<span class="seg-header">Cache-Control:</span> no-cache
+<span class="cm">← prazna linija</span>
+<span class="seg-body">{"strana":2,"podaci":[{"id":42,"naziv":"Štap",
+"cena":4500}, ...],"poStrani":20,"ukupno":57}</span></pre>
+      <h4>Kreiranje: 201 Created</h4>
+<pre><span class="seg-version">HTTP/1.1</span> <span class="seg-method">201 Created</span>
+<span class="seg-header">Location:</span> https://www.prodavnica.rs/api/v1/proizvodi/58
+<span class="seg-header">Content-Type:</span> application/json
+<span class="cm">← prazna linija</span>
+<span class="seg-body">{"id":58,"naziv":"Štap","cena":4500}</span></pre>
+      <h4>Greška validacije: 422</h4>
+<pre><span class="seg-version">HTTP/1.1</span> <span class="seg-method">422 Unprocessable Content</span>
+<span class="seg-header">Content-Type:</span> application/json
+<span class="cm">← prazna linija</span>
+<span class="seg-body">{"poruka":"Podaci nisu ispravni.",
+ "greske":{"cena":["Polje cena je obavezno."]}}</span></pre>
+    </div>
+    <div class="stack">
+      <div class="card bar" style="--bar:var(--c-method)"><h3>1. Status linija</h3><p><b class="seg-version">Verzija protokola</b>, <b class="seg-method">numerički kod</b> (za program koji čita odgovor) i <b class="seg-method">reason phrase</b> (opis za čoveka). Klijent prvo čita kod, pa tek onda odlučuje šta da radi sa telom.</p></div>
+      <div class="card bar" style="--bar:var(--c-header)"><h3>2. Zaglavlja</h3>
+        <ul>
+          <li><code>Content-Type</code> govori kako tumačiti telo: JSON, HTML, PDF, slika.</li>
+          <li><code>Content-Length</code> je dužina tela u bajtovima.</li>
+          <li><code>Cache-Control</code>, <code>ETag</code>, <code>Last-Modified</code> određuju sme li se odgovor keširati i koliko dugo.</li>
+          <li><code>Location</code> je adresa novog resursa (uz 201) ili cilj preusmerenja (uz 3xx).</li>
+          <li><code>Set-Cookie</code> postavlja kolačić, npr. identifikator sesije koji će klijent slati u narednim zahtevima.</li>
+          <li><code>Allow</code> uz 405 navodi koje metode resurs podržava.</li>
+        </ul></div>
+      <div class="card bar" style="--bar:var(--muted)"><h3>3. Prazna linija</h3><p>Isti separator kao u zahtevu.</p></div>
+      <div class="card bar" style="--bar:var(--c-body)"><h3>4. Telo</h3><p>Sam sadržaj. Telo <b>ne postoji</b> u odgovoru na <code>HEAD</code> i uz kodove <code>204 No Content</code>, <code>304 Not Modified</code> i <code>1xx</code>.</p></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-title="15 · Klase statusnih kodova">
+<div class="inner">
+  <p class="eyebrow">15 · Statusni kodovi</p>
+  <h2>Prva cifra govori ko je „kriv"</h2>
+  <div class="grid-5">
+    <div class="card bar" style="--bar:var(--s1)"><h3><span class="sc s1">1xx</span></h3><p><b>Informativni.</b> Zahtev je primljen, obrada se nastavlja. Primer: <code>101 Switching Protocols</code> pri prelasku na WebSocket. U svakodnevnom radu se retko vide.</p></div>
+    <div class="card bar" style="--bar:var(--s2)"><h3><span class="sc s2">2xx</span></h3><p><b>Uspeh.</b> Zahtev je razumljiv i izvršen. Koji tačno kod (200, 201, 204) zavisi od metode i od toga ima li šta da se vrati.</p></div>
+    <div class="card bar" style="--bar:var(--s3)"><h3><span class="sc s3">3xx</span></h3><p><b>Preusmerenje.</b> Za završetak je potreban dodatni korak klijenta: ide se na adresu iz <code>Location</code> ili se koristi kopija iz keša (304).</p></div>
+    <div class="card bar" style="--bar:var(--s4)"><h3><span class="sc s4">4xx</span></h3><p><b>Greška klijenta.</b> Zahtev je pogrešan: loša putanja, nevalidni podaci, nema prava. <b>Ponavljanje istog zahteva neće pomoći</b>, zahtev se mora promeniti.</p></div>
+    <div class="card bar" style="--bar:var(--s5)"><h3><span class="sc s5">5xx</span></h3><p><b>Greška servera.</b> Zahtev je možda ispravan, ali server nije uspeo da ga obradi. <b>Ponavljanje kasnije može uspeti.</b> Na ovo se oslanja logika ponovnih pokušaja (retry).</p></div>
+  </div>
+  <div class="callout"><p>Pravilna upotreba kodova nije estetika. Klijent, browser, keš, posrednici i alati za monitoring donose odluke isključivo na osnovu koda: da li da keširaju, da li da ponove zahtev, da li da preusmere ili da podignu alarm. API koji za svaku grešku vraća <code>200</code> sa <code>{"error": true}</code> lomi svu tu infrastrukturu.</p></div>
+</div>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-title="16 · Kod u odnosu na zahtev">
+<div class="inner">
+  <p class="eyebrow">16 · Statusni kod u odnosu na zahtev</p>
+  <h2>Koji kod dobija koji zahtev</h2>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Zahtev</th><th>Situacija</th><th>Kod</th><th>Tipičan uzrok</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /proizvodi/42</code></td><td>resurs postoji</td><td><span class="sc s2">200</span> OK</td><td>handler je pronašao i vratio podatke</td></tr>
+      <tr><td><code>POST /proizvodi</code></td><td>uspešno kreiran</td><td><span class="sc s2">201</span> Created</td><td>novi resurs, njegova adresa je u zaglavlju <code>Location</code></td></tr>
+      <tr><td><code>PUT/PATCH /proizvodi/42</code></td><td>izmenjen</td><td><span class="sc s2">200</span> / <span class="sc s2">204</span></td><td>200 ako se vraća izmenjeni resurs, 204 ako nema šta da se vrati</td></tr>
+      <tr><td><code>DELETE /proizvodi/42</code></td><td>obrisan</td><td><span class="sc s2">204</span> No Content</td><td>uspeh, telo nije potrebno</td></tr>
+      <tr><td>stara putanja</td><td>resurs trajno premešten</td><td><span class="sc s3">301</span> / <span class="sc s3">308</span></td><td>nova adresa je u <code>Location</code>; 308 čuva metodu i telo</td></tr>
+      <tr><td>web forma (POST)</td><td>uspeh, posle čega se prikazuje stranica</td><td><span class="sc s3">302</span> / <span class="sc s3">303</span></td><td>obrazac Post/Redirect/Get, da osvežavanje stranice ne pošalje formu ponovo</td></tr>
+      <tr><td><code>GET</code> sa <code>If-None-Match</code></td><td>resurs se nije promenio</td><td><span class="sc s3">304</span> Not Modified</td><td>klijent ima aktuelnu kopiju (ETag se poklapa), telo se ne šalje</td></tr>
+      <tr><td><code>POST /proizvodi</code></td><td>neispravan JSON</td><td><span class="sc s4">400</span> Bad Request</td><td>telo ne može ni da se parsira</td></tr>
+      <tr><td><code>POST /proizvodi</code> (API)</td><td>ispravan JSON, loši podaci</td><td><span class="sc s4">422</span> Unprocessable Content</td><td>validacija: obavezno polje fali, cena negativna; greške su u JSON telu</td></tr>
+      <tr><td>HTML forma (POST, PUT)</td><td>loši podaci</td><td><span class="sc s3">302</span> / <span class="sc s3">303</span></td><td>preusmerenje nazad na formu (<code>/create</code> ili <code>/{id}/edit</code>); greške i stari unos su u sesiji</td></tr>
+      <tr><td>bilo koji, bez tokena</td><td>nije autentifikovan</td><td><span class="sc s4">401</span> Unauthorized</td><td>nedostaje ili je nevažeći token ili sesija; HTML aplikacija umesto toga preusmerava (302) na stranicu za prijavu</td></tr>
+      <tr><td><code>DELETE /proizvodi/42</code></td><td>korisnik nema pravo</td><td><span class="sc s4">403</span> Forbidden</td><td>identitet je poznat, ali dozvola nedostaje</td></tr>
+      <tr><td><code>GET /proizvodi/999</code></td><td>resurs ne postoji</td><td><span class="sc s4">404</span> Not Found</td><td>nema reda u bazi ili nema takve rute</td></tr>
+      <tr><td><code>DELETE /proizvodi</code></td><td>ruta postoji, metoda ne</td><td><span class="sc s4">405</span> Method Not Allowed</td><td>ruter, uz zaglavlje <code>Allow</code></td></tr>
+      <tr><td><code>POST</code> sa zauzetim jedinstvenim ključem</td><td>konflikt sa stanjem na serveru</td><td><span class="sc s4">409</span> Conflict</td><td>duplikat ili zastarela verzija resursa</td></tr>
+      <tr><td><code>POST</code> sa ogromnim fajlom</td><td>telo preveliko</td><td><span class="sc s4">413</span> Content Too Large</td><td>prekoračen limit veličine tela na web serveru ili u aplikaciji</td></tr>
+      <tr><td><code>POST</code> sa XML telom</td><td>format tela nije podržan</td><td><span class="sc s4">415</span> Unsupported Media Type</td><td><code>Content-Type</code> koji server ne ume da obradi</td></tr>
+      <tr><td>previše zahteva</td><td>prekoračen limit</td><td><span class="sc s4">429</span> Too Many Requests</td><td>rate limiting, uz zaglavlje <code>Retry-After</code></td></tr>
+      <tr><td>bilo koji</td><td>greška u kodu</td><td><span class="sc s5">500</span> Internal Server Error</td><td>neuhvaćen izuzetak; detalji idu u log, nikad klijentu u produkciji</td></tr>
+      <tr><td>bilo koji</td><td>aplikacija u održavanju ili preopterećena</td><td><span class="sc s5">503</span> Service Unavailable</td><td>namerno isključena ili bez slobodnih resursa</td></tr>
+      <tr class="lb"><td>bilo koji</td><td>posrednik dobio neispravan odgovor</td><td><span class="sc s5">502</span> Bad Gateway</td><td>load balancer ili web server: aplikacioni proces ne radi ili je pukao</td></tr>
+      <tr class="lb"><td>bilo koji</td><td>nijedan server nije dostupan</td><td><span class="sc s5">503</span> Service Unavailable</td><td>load balancer: sve instance su pale health check</td></tr>
+      <tr class="lb"><td>bilo koji</td><td>posrednik nije dočekao odgovor</td><td><span class="sc s5">504</span> Gateway Timeout</td><td>load balancer ili web server: aplikacija nije odgovorila na vreme</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="callout"><p><b>Crveni redovi pomažu da se nađe sloj u kome je problem.</b> <code>500</code> znači da je aplikacija primila zahtev i pala, pa se uzrok traži u njenim logovima. <code>502</code>, <code>503</code> i <code>504</code> vraća posrednik ispred aplikacije: load balancer ako ga ima, inače web server na istoj mašini. Oni znače da zahtev do aplikacije nije stigao, ili da aplikacija nije odgovorila na vreme.</p></div>
+</div>
+</section>
+
+<!-- 19 -->
+<section class="slide" data-title="17 · Rezime">
+<div class="inner">
+  <p class="eyebrow">17 · Rezime</p>
+  <h2>Ceo krug i gde se šta lomi</h2>
+  <div class="grid-2">
+    <div>
+      <ol class="steps" style="grid-template-columns:1fr">
+        <li><span class="num">1</span><span>Klijent parsira URL. Fragment ostaje kod njega, ostatak se koristi u narednim koracima.</span></li>
+        <li><span class="num">2</span><span>DNS pretvara host u IP adresu, uz keširanje na svakom nivou prema TTL-u.</span></li>
+        <li><span class="num">3</span><span>TCP otvara konekciju ka IP:443, TLS proverava sertifikat i šifruje kanal.</span></li>
+        <li><span class="num">4</span><span>Klijent šalje zahtev: request linija, zaglavlja, prazna linija, telo (samo za metode koje ga nose).</span></li>
+        <li><span class="num">5</span><span><b>Ako postoji load balancer</b>, on bira ispravnu instancu i prosleđuje zahtev. Ako ne postoji, konekcija je otvorena direktno sa serverom.</span></li>
+        <li><span class="num">6</span><span>Na serveru OS predaje konekciju web serveru. Statične fajlove web server vraća sam, ostalo prosleđuje aplikaciji.</span></li>
+        <li><span class="num">7</span><span>Aplikacija: middleware → ruter → handler → baza.</span></li>
+        <li><span class="num">8</span><span>Rezultat handlera postaje odgovor sa statusnim kodom, zaglavljima i telom. Posle HTML forme to je najčešće preusmerenje (302/303) na sledeću stranicu, a greške i poruke putuju kroz sesiju.</span></li>
+        <li><span class="num">9</span><span>Odgovor se vraća istim putem. Klijent čita kod, pa tek onda telo.</span></li>
+      </ol>
+    </div>
+    <div>
+      <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Sloj</th><th>Simptom</th><th>Gde gledati</th></tr></thead>
+        <tbody>
+          <tr><td>DNS</td><td>„server not found", <code>NXDOMAIN</code></td><td><code>nslookup</code> / <code>dig</code>, A zapis, TTL posle izmene</td></tr>
+          <tr><td>TCP</td><td>connection refused / timeout</td><td>da li proces sluša na portu, firewall</td></tr>
+          <tr><td>TLS</td><td>greška sertifikata u browseru</td><td>ime u sertifikatu, datum isteka</td></tr>
+          <tr><td>Posrednik (LB ili web server)</td><td><span class="sc s5">502</span> <span class="sc s5">503</span> <span class="sc s5">504</span></td><td>da li aplikacioni proces radi, health check, timeout</td></tr>
+          <tr><td>Aplikacija</td><td><span class="sc s4">4xx</span></td><td>zahtev klijenta: putanja, metoda, telo, token</td></tr>
+          <tr><td>Aplikacija</td><td><span class="sc s5">500</span></td><td>logovi aplikacije</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="callout">
+        <p><b>Tri ideje koje nose ostatak kursa.</b> HTTP je tekst sa strogom strukturom, pa je svaki deo zahteva aplikaciji dostupan i ima tačno određenu ulogu. HTTP je bez stanja, pa identitet putuje uz svaki zahtev, a aplikacija po potrebi može da raste horizontalno. Statusni kod je ugovor sa svim što stoji između klijenta i servera, pa mora tačno da opiše ishod.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+</main>
+
+<nav class="ctrl" aria-label="Navigacija">
+  <span class="sec" id="sec"></span>
+  <span class="hint">← → slajdovi · F ceo ekran</span>
+  <button id="prev" aria-label="Prethodni slajd">←</button>
+  <span class="count" id="count"></span>
+  <button id="next" aria-label="Sledeći slajd">→</button>
+</nav>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var i = 0;
+  var bar = document.getElementById('bar');
+  var count = document.getElementById('count');
+  var sec = document.getElementById('sec');
+  function go(n){
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(s, k){ s.classList.toggle('active', k === i); });
+    slides[i].scrollTop = 0;
+    count.textContent = (i + 1) + ' / ' + slides.length;
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
+    sec.textContent = slides[i].getAttribute('data-title') || '';
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch(e) {}
+  }
+  document.getElementById('prev').onclick = function(){ go(i - 1); };
+  document.getElementById('next').onclick = function(){ go(i + 1); };
+  document.addEventListener('keydown', function(e){
+    if (e.target && /input|textarea/i.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); go(i + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); go(i - 1); }
+    else if (e.key === 'Home') { go(0); }
+    else if (e.key === 'End') { go(slides.length - 1); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+      else { document.exitFullscreen && document.exitFullscreen(); }
+    }
+  });
+  var sx = null, sy = null;
+  document.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  document.addEventListener('touchend', function(e){
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { go(dx < 0 ? i + 1 : i - 1); }
+    sx = sy = null;
+  }, {passive:true});
+  var h = parseInt((location.hash || '').replace('#', ''), 10);
+  go(isNaN(h) ? 0 : h - 1);
+})();
+</script>
+</body>
+</html>
